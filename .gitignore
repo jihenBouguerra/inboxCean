@@ -44,3 +44,9 @@ logs/
 # Build output
 dist/
 out/
+
+# Database
+db/*.db
+
+# Claude
+.claude/
