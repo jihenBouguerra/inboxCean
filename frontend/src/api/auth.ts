@@ -11,6 +11,5 @@ export async function logout(): Promise<void> {
 }
 
 export function getGoogleLoginUrl(): string {
-  const base = import.meta.env.VITE_API_URL || 'http://localhost:3001';
-  return `${base}/auth/google`;
+  return `${api.defaults.baseURL}/auth/google`;
 }

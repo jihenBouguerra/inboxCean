@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, ChevronLeft, ChevronRight, Loader2, Mail } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSenderEmails } from '@/hooks/useSenderEmails';
 import { formatDate } from '@/lib/utils';
@@ -65,10 +65,17 @@ export function SenderEmailDrawer({ senderEmail, senderName, onClose }: SenderEm
         {/* Body */}
         <div className="flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="flex items-center justify-center py-16 text-gray-400">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              Loading emails…
-            </div>
+            <ul className="divide-y divide-gray-50">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <li key={i} className="flex items-start gap-3 px-5 py-3">
+                  <div className="mt-0.5 h-4 w-4 shrink-0 animate-pulse rounded bg-gray-200" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-gray-200" />
+                    <div className="h-3 w-1/3 animate-pulse rounded bg-gray-100" />
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : !data || data.emails.length === 0 ? (
             <div className="py-16 text-center text-sm text-gray-400">No emails found.</div>
           ) : (

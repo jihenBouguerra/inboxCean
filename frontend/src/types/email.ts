@@ -15,6 +15,8 @@ export interface InboxStats {
   senderCount: number;
   subscriptionCount: number;
   hasMorePages: boolean;
+  batchSize: number;
+  completedBatches: number;
 }
 
 export interface SenderEmail {

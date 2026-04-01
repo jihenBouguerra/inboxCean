@@ -4,14 +4,20 @@ import { startScanJob, continueScanJob } from '../services/scanJob';
 import { getDb } from '../db/client';
 import { getInboxLabelStats } from '../services/gmailApi';
 import { getOAuthClientForUser } from '../services/googleOAuth';
+import { config } from '../config';
+import { logger } from '../index';
 import type { SenderGroup } from '../types/gmail';
 
 const router = Router();
 
 router.post('/scan', requireAuth, async (req: Request, res: Response) => {
   const userId = req.currentUser!.id;
-  const jobId = await startScanJob(userId);
-  res.json({ jobId });
+  try {
+    const jobId = await startScanJob(userId);
+    res.json({ jobId });
+  } catch (err) {
+    res.status(409).json({ error: (err as Error).message });
+  }
 });
 
 router.get('/status/:jobId', requireAuth, (req: Request, res: Response) => {
@@ -80,7 +86,7 @@ router.get('/senders', requireAuth, (req: Request, res: Response) => {
 router.get('/sender/:senderEmail', requireAuth, (req: Request, res: Response) => {
   const db = getDb();
   const userId = req.currentUser!.id;
-  const { senderEmail } = req.params;
+  const senderEmail = decodeURIComponent(req.params.senderEmail);
   const page = Math.max(1, parseInt((req.query.page as string) ?? '1', 10));
   const limit = 20;
   const offset = (page - 1) * limit;
@@ -133,6 +139,10 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
     LIMIT 1
   `).get(userId);
 
+  const { count: completedBatches } = db.prepare(`
+    SELECT COUNT(*) as count FROM scan_jobs WHERE user_id = ? AND status = 'completed'
+  `).get(userId) as { count: number };
+
   try {
     const auth = await getOAuthClientForUser(userId);
     const labelStats = await getInboxLabelStats(auth);
@@ -143,8 +153,11 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
       senderCount: dbStats.senderCount,
       subscriptionCount: dbStats.subscriptionCount,
       hasMorePages: !!hasMore,
+      batchSize: config.SCAN_MAX_MESSAGES,
+      completedBatches,
     });
-  } catch {
+  } catch (err) {
+    logger.warn({ err }, 'Could not fetch Gmail label stats, returning DB-only stats');
     res.json({
       totalMessages: null,
       unreadMessages: null,
@@ -152,6 +165,8 @@ router.get('/stats', requireAuth, async (req: Request, res: Response) => {
       senderCount: dbStats.senderCount,
       subscriptionCount: dbStats.subscriptionCount,
       hasMorePages: !!hasMore,
+      batchSize: config.SCAN_MAX_MESSAGES,
+      completedBatches,
     });
   }
 });

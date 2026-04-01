@@ -13,6 +13,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
   GOOGLE_CALLBACK_URL: z.string().url().default('http://localhost:3001/auth/callback'),
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
+  SCAN_MAX_MESSAGES: z.string().default('2000').transform(Number),
 });
 
 const parsed = envSchema.safeParse(process.env);

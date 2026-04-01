@@ -3,6 +3,7 @@ import { google } from 'googleapis';
 import { config } from '../config';
 import { getDb } from '../db/client';
 import { encrypt, decrypt } from './tokenStore';
+import { logger } from '../index';
 
 export function createOAuthClient(): OAuth2Client {
   return new google.auth.OAuth2(
@@ -130,10 +131,14 @@ export async function getOAuthClientForUser(userId: number): Promise<OAuth2Clien
 
   client.on('tokens', (newTokens) => {
     if (newTokens.access_token) {
-      const encryptedAccess = encrypt(newTokens.access_token);
-      db.prepare(
-        'UPDATE user_tokens SET access_token = ?, expiry_date = ?, updated_at = unixepoch() WHERE user_id = ?'
-      ).run(encryptedAccess, newTokens.expiry_date ?? null, userId);
+      try {
+        const encryptedAccess = encrypt(newTokens.access_token);
+        db.prepare(
+          'UPDATE user_tokens SET access_token = ?, expiry_date = ?, updated_at = unixepoch() WHERE user_id = ?'
+        ).run(encryptedAccess, newTokens.expiry_date ?? null, userId);
+      } catch (err) {
+        logger.error({ err, userId }, 'Failed to persist refreshed access token');
+      }
     }
   });
 

@@ -54,6 +54,48 @@ export async function markReadBySenders(userId: number, senderEmails: string[]):
   return { updated: messageIds.length };
 }
 
+export async function unsubscribeAllSenders(
+  userId: number,
+  senderEmails: string[]
+): Promise<{ results: { email: string; status: 'ok' | 'failed' | 'skipped'; message?: string }[] }> {
+  const db = getDb();
+  const results: { email: string; status: 'ok' | 'failed' | 'skipped'; message?: string }[] = [];
+
+  for (const email of senderEmails) {
+    const row = db.prepare(
+      `SELECT unsubscribe_url FROM email_metadata
+       WHERE user_id = ? AND sender_email = ? AND unsubscribe_url IS NOT NULL
+       LIMIT 1`
+    ).get(userId, email) as { unsubscribe_url: string } | undefined;
+
+    if (!row?.unsubscribe_url) {
+      results.push({ email, status: 'skipped', message: 'No unsubscribe URL found' });
+      continue;
+    }
+
+    const url = row.unsubscribe_url;
+
+    if (url.startsWith('mailto:')) {
+      results.push({ email, status: 'skipped', message: 'mailto: link cannot be handled server-side' });
+      continue;
+    }
+
+    try {
+      await fetch(url, {
+        method: 'GET',
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; InboxClean/1.0)' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(5000),
+      });
+      results.push({ email, status: 'ok' });
+    } catch (err) {
+      results.push({ email, status: 'failed', message: (err as Error).message });
+    }
+  }
+
+  return { results };
+}
+
 export async function unsubscribeFromSender(userId: number, senderEmail: string): Promise<{ success: boolean; message: string; url?: string }> {
   const db = getDb();
   const row = db.prepare(

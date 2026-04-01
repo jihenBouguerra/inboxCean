@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { useSenders } from '@/hooks/useSenders';
 import { useStats } from '@/hooks/useStats';
+import { useBulkActions } from '@/hooks/useBulkActions';
 import { useSelectionStore } from '@/store/selectionStore';
 import type { SenderGroup } from '@/types/email';
 
@@ -40,6 +41,14 @@ export function SenderTable({ onScanMore, isScanningMore }: SenderTableProps) {
   });
 
   const { data: stats } = useStats();
+  const { deleteSenders, archiveSenders, markReadSenders, unsubscribeFromSender } = useBulkActions();
+
+  const rowActions = useMemo(() => ({
+    onDelete: (email: string) => deleteSenders([email]),
+    onArchive: (email: string) => archiveSenders([email]),
+    onMarkRead: (email: string) => markReadSenders([email]),
+    onUnsubscribe: (email: string) => unsubscribeFromSender(email),
+  }), [deleteSenders, archiveSenders, markReadSenders, unsubscribeFromSender]);
   const canScanMore = !!(stats?.hasMorePages);
 
   const selectedSenders = useSelectionStore((s) => s.selectedSenders);
@@ -150,6 +159,7 @@ export function SenderTable({ onScanMore, isScanningMore }: SenderTableProps) {
                 onViewEmails={(email) =>
                   setDrawerSender({ email, name: sender.senderName })
                 }
+                actions={rowActions}
               />
             ))}
           </tbody>
@@ -164,21 +174,41 @@ export function SenderTable({ onScanMore, isScanningMore }: SenderTableProps) {
 
       <BulkActionBar />
 
-      {canScanMore && onScanMore && (
-        <div className="flex justify-center pt-2 pb-4">
-          <Button
-            variant="outline"
-            className="gap-2 text-sm text-gray-600"
-            onClick={onScanMore}
-            disabled={isScanningMore}
-          >
-            {isScanningMore ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ScanLine className="h-4 w-4" />
-            )}
-            {isScanningMore ? 'Scanning next 1,000…' : 'Scan next 1,000 emails'}
-          </Button>
+      {(canScanMore || (stats && stats.totalMessages !== null)) && (
+        <div className="flex flex-col items-center gap-2 pt-2 pb-4">
+          {stats && stats.totalMessages !== null && stats.batchSize > 0 && (
+            <div className="flex items-center gap-1.5 text-xs text-gray-400">
+              {(() => {
+                const displayTotal = Math.max(stats.scannedCount, stats.totalMessages);
+                const currentBatch = Math.ceil(stats.scannedCount / stats.batchSize);
+                const totalBatches = Math.ceil(displayTotal / stats.batchSize);
+                return (
+                  <>
+                    <span>Batch {currentBatch} of ~{totalBatches}</span>
+                    <span className="text-gray-200">·</span>
+                    <span>{stats.scannedCount.toLocaleString()} of ~{displayTotal.toLocaleString()} emails scanned</span>
+                  </>
+                );
+              })()}
+            </div>
+          )}
+          {canScanMore && onScanMore && (
+            <Button
+              variant="outline"
+              className="gap-2 text-sm text-gray-600"
+              onClick={onScanMore}
+              disabled={isScanningMore}
+            >
+              {isScanningMore ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ScanLine className="h-4 w-4" />
+              )}
+              {isScanningMore
+                ? `Scanning next ${stats?.batchSize?.toLocaleString() ?? '…'} emails…`
+                : `Scan next ${stats?.batchSize?.toLocaleString() ?? ''} emails`}
+            </Button>
+          )}
         </div>
       )}
 

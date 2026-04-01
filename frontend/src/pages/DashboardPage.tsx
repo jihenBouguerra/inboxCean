@@ -4,6 +4,7 @@ import { StartScanButton } from '@/components/scan/StartScanButton';
 import { ScanStatusCard } from '@/components/scan/ScanStatusCard';
 import { SenderTable } from '@/components/senders/SenderTable';
 import { StatsBar } from '@/components/dashboard/StatsBar';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/hooks/useAuth';
 import { useScan } from '@/hooks/useScan';
 import { useSenders } from '@/hooks/useSenders';
@@ -20,6 +21,7 @@ export function DashboardPage() {
   const showRescan = !job && hasSenders;
 
   return (
+    <ErrorBoundary>
     <AppShell>
       <Topbar
         title="Inbox"
@@ -37,7 +39,7 @@ export function DashboardPage() {
 
         {showProgress && job && (
           <div className="mb-6">
-            <ScanStatusCard job={job} />
+            <ScanStatusCard job={job} isScanning={isScanning} />
           </div>
         )}
 
@@ -66,5 +68,6 @@ export function DashboardPage() {
         )}
       </div>
     </AppShell>
+    </ErrorBoundary>
   );
 }

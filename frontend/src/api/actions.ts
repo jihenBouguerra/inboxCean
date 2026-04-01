@@ -20,3 +20,10 @@ export async function unsubscribeFromSender(senderEmail: string): Promise<Action
   const { data } = await api.post<ActionResult>('/actions/unsubscribe', { senderEmail });
   return data;
 }
+
+export async function unsubscribeAllSenders(
+  senderEmails: string[]
+): Promise<{ results: { email: string; status: 'ok' | 'failed' | 'skipped'; message?: string }[] }> {
+  const { data } = await api.post('/actions/unsubscribe-all', { senderEmails });
+  return data;
+}

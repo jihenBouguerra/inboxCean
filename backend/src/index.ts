@@ -16,6 +16,7 @@ export const logger = pino({ level: config.NODE_ENV === 'production' ? 'info' : 
 const SQLiteStore = ConnectSQLite3(session);
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({
@@ -57,5 +58,3 @@ app.use(errorHandler);
 app.listen(config.PORT, () => {
   logger.info(`InboxClean backend running on port ${config.PORT}`);
 });
-
-export default app;

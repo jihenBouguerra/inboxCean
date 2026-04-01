@@ -3,20 +3,25 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { UnsubscribeBadge } from './UnsubscribeBadge';
 import { useSelectionStore } from '@/store/selectionStore';
-import { useBulkActions } from '@/hooks/useBulkActions';
 import { formatDate, formatCount } from '@/lib/utils';
 import type { SenderGroup } from '@/types/email';
+
+export interface SenderRowActions {
+  onDelete: (email: string) => void;
+  onArchive: (email: string) => void;
+  onMarkRead: (email: string) => void;
+  onUnsubscribe: (email: string) => void;
+}
 
 interface SenderRowProps {
   sender: SenderGroup;
   onViewEmails: (email: string) => void;
+  actions: SenderRowActions;
 }
 
-export function SenderRow({ sender, onViewEmails }: SenderRowProps) {
+export function SenderRow({ sender, onViewEmails, actions }: SenderRowProps) {
   const selectedSenders = useSelectionStore((s) => s.selectedSenders);
   const toggleSender = useSelectionStore((s) => s.toggleSender);
-  const { deleteSenders, archiveSenders, markReadSenders, unsubscribeFromSender, isLoading } =
-    useBulkActions();
 
   const isSelected = selectedSenders.has(sender.senderEmail);
   const hasUnread = sender.unreadCount > 0;
@@ -87,8 +92,7 @@ export function SenderRow({ sender, onViewEmails }: SenderRowProps) {
             size="icon"
             variant="ghost"
             className="h-7 w-7 text-gray-400 hover:text-gray-600"
-            onClick={() => markReadSenders([sender.senderEmail])}
-            disabled={isLoading}
+            onClick={() => actions.onMarkRead(sender.senderEmail)}
             title="Mark as read"
           >
             <CheckCheck className="h-3.5 w-3.5" />
@@ -97,8 +101,7 @@ export function SenderRow({ sender, onViewEmails }: SenderRowProps) {
             size="icon"
             variant="ghost"
             className="h-7 w-7 text-gray-400 hover:text-gray-600"
-            onClick={() => archiveSenders([sender.senderEmail])}
-            disabled={isLoading}
+            onClick={() => actions.onArchive(sender.senderEmail)}
             title="Archive"
           >
             <Archive className="h-3.5 w-3.5" />
@@ -108,8 +111,7 @@ export function SenderRow({ sender, onViewEmails }: SenderRowProps) {
               size="icon"
               variant="ghost"
               className="h-7 w-7 text-gray-400 hover:text-teal-600"
-              onClick={() => unsubscribeFromSender(sender.senderEmail)}
-              disabled={isLoading}
+              onClick={() => actions.onUnsubscribe(sender.senderEmail)}
               title="Unsubscribe"
             >
               <MailX className="h-3.5 w-3.5" />
@@ -119,8 +121,7 @@ export function SenderRow({ sender, onViewEmails }: SenderRowProps) {
             size="icon"
             variant="ghost"
             className="h-7 w-7 text-gray-400 hover:text-red-500"
-            onClick={() => deleteSenders([sender.senderEmail])}
-            disabled={isLoading}
+            onClick={() => actions.onDelete(sender.senderEmail)}
             title="Delete"
           >
             <Trash2 className="h-3.5 w-3.5" />

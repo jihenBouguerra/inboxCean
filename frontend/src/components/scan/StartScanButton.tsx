@@ -15,7 +15,7 @@ export function StartScanButton({ onStart, isLoading }: StartScanButtonProps) {
       <div>
         <h2 className="text-xl font-semibold text-gray-900">Scan your inbox</h2>
         <p className="mt-1.5 max-w-sm text-sm text-gray-500">
-          We'll fetch up to 2,000 emails, group them by sender, and detect subscriptions — all without reading your message content.
+          We'll scan your inbox in batches, group emails by sender, and detect subscriptions — all without reading your message content.
         </p>
       </div>
       <Button

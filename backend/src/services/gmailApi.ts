@@ -1,8 +1,9 @@
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import { detectSubscription } from './subscriptionDetector';
+import { config } from '../config';
 
-const MAX_MESSAGES = 2000;
+const MAX_MESSAGES = config.SCAN_MAX_MESSAGES;
 const PAGE_SIZE = 500;
 const BATCH_SIZE = 20;
 const BASE_BACKOFF_MS = 1000;
@@ -73,6 +74,7 @@ export async function scanInbox(
     const response = await withRetry(() =>
       gmail.users.messages.list({
         userId: 'me',
+        labelIds: ['INBOX'],
         maxResults: PAGE_SIZE,
         pageToken,
         fields: 'messages(id),nextPageToken,resultSizeEstimate',
@@ -92,6 +94,10 @@ export async function scanInbox(
   const remainingPageToken = pageToken ?? null;
 
   const capped = messageIds.slice(0, maxMessages);
+  // Ensure estimate is never lower than the actual number of messages we will process
+  if (totalEstimate === null || totalEstimate < capped.length) {
+    totalEstimate = capped.length;
+  }
   const results: FetchedEmailMetadata[] = [];
 
   for (let i = 0; i < capped.length; i += BATCH_SIZE) {
@@ -166,19 +172,28 @@ export async function getInboxLabelStats(auth: OAuth2Client): Promise<InboxLabel
   };
 }
 
-export async function deleteMessages(auth: OAuth2Client, messageIds: string[]): Promise<void> {
-  const gmail = google.gmail({ version: 'v1', auth });
-  const CHUNK = 1000;
-  for (let i = 0; i < messageIds.length; i += CHUNK) {
-    const chunk = messageIds.slice(i, i + CHUNK);
+const MODIFY_CHUNK = 1000;
+
+async function batchModify(
+  gmail: ReturnType<typeof google.gmail>,
+  messageIds: string[],
+  body: { addLabelIds?: string[]; removeLabelIds?: string[] }
+): Promise<void> {
+  for (let i = 0; i < messageIds.length; i += MODIFY_CHUNK) {
+    const chunk = messageIds.slice(i, i + MODIFY_CHUNK);
     await withRetry(() =>
       gmail.users.messages.batchModify({
         userId: 'me',
-        requestBody: { ids: chunk, addLabelIds: ['TRASH'], removeLabelIds: ['INBOX'] },
+        requestBody: { ids: chunk, ...body },
       })
     );
-    if (i + CHUNK < messageIds.length) await sleep(500);
+    if (i + MODIFY_CHUNK < messageIds.length) await sleep(500);
   }
+}
+
+export async function deleteMessages(auth: OAuth2Client, messageIds: string[]): Promise<void> {
+  const gmail = google.gmail({ version: 'v1', auth });
+  await batchModify(gmail, messageIds, { addLabelIds: ['TRASH'], removeLabelIds: ['INBOX'] });
 }
 
 export async function modifyMessages(
@@ -187,15 +202,5 @@ export async function modifyMessages(
   removeLabelIds: string[]
 ): Promise<void> {
   const gmail = google.gmail({ version: 'v1', auth });
-  const CHUNK = 1000;
-  for (let i = 0; i < messageIds.length; i += CHUNK) {
-    const chunk = messageIds.slice(i, i + CHUNK);
-    await withRetry(() =>
-      gmail.users.messages.batchModify({
-        userId: 'me',
-        requestBody: { ids: chunk, removeLabelIds },
-      })
-    );
-    if (i + CHUNK < messageIds.length) await sleep(500);
-  }
+  await batchModify(gmail, messageIds, { removeLabelIds });
 }

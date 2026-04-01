@@ -5,13 +5,23 @@ import { logger } from '../index';
 
 export async function startScanJob(userId: number): Promise<number> {
   const db = getDb();
+
+  const active = db.prepare(
+    `SELECT id FROM scan_jobs WHERE user_id = ? AND status IN ('pending', 'running') LIMIT 1`
+  ).get(userId);
+  if (active) throw new Error('A scan is already in progress');
+
   const result = db.prepare(
     `INSERT INTO scan_jobs (user_id, status, created_at)
      VALUES (?, 'pending', unixepoch())`
   ).run(userId);
   const jobId = result.lastInsertRowid as number;
 
-  setImmediate(() => runScanJob(userId, jobId));
+  setImmediate(() => {
+    runScanJob(userId, jobId).catch((err) => {
+      logger.error({ err, jobId }, 'Unexpected scan job failure');
+    });
+  });
 
   return jobId;
 }
@@ -35,7 +45,11 @@ export async function continueScanJob(userId: number): Promise<number> {
   ).run(userId);
   const jobId = result.lastInsertRowid as number;
 
-  setImmediate(() => runScanJob(userId, jobId, lastJob.next_page_token));
+  setImmediate(() => {
+    runScanJob(userId, jobId, lastJob.next_page_token).catch((err) => {
+      logger.error({ err, jobId }, 'Unexpected scan job failure');
+    });
+  });
 
   return jobId;
 }
@@ -57,7 +71,7 @@ async function runScanJob(userId: number, jobId: number, startPageToken?: string
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    const insertMany = db.transaction((rows: Parameters<typeof insertMeta.run>[]) => {
+    const insertMany = db.transaction((rows: unknown[][]) => {
       for (const row of rows) insertMeta.run(...row);
     });
 
@@ -83,7 +97,7 @@ async function runScanJob(userId: number, jobId: number, startPageToken?: string
       e.unsubscribeUrl,
       jobId,
       e.isRead ? 1 : 0,
-    ] as Parameters<typeof insertMeta.run>[]);
+    ] as unknown[]);
 
     insertMany(rows);
 

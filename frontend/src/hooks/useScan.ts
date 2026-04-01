@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { startScan, getScanStatus, scanMore as scanMoreApi } from '@/api/emails';
 
@@ -25,13 +25,15 @@ export function useScan() {
       if (status === 'completed' || status === 'failed') return false;
       return 2000;
     },
-    onSettled: (data) => {
-      if (data?.status === 'completed') {
-        queryClient.invalidateQueries({ queryKey: ['senders'] });
-        queryClient.invalidateQueries({ queryKey: ['stats'] });
-      }
-    },
   });
+
+  const isCompleted = statusQuery.data?.status === 'completed';
+  useEffect(() => {
+    if (isCompleted) {
+      queryClient.invalidateQueries({ queryKey: ['senders'] });
+      queryClient.refetchQueries({ queryKey: ['stats'] });
+    }
+  }, [isCompleted, queryClient]);
 
   return {
     jobId,
@@ -41,7 +43,7 @@ export function useScan() {
     isScanningMore: scanMoreMutation.isPending,
     job: statusQuery.data,
     isScanning: statusQuery.data?.status === 'pending' || statusQuery.data?.status === 'running',
-    isCompleted: statusQuery.data?.status === 'completed',
+    isCompleted,
     isFailed: statusQuery.data?.status === 'failed',
   };
 }

@@ -3,12 +3,15 @@ import type { ScanJob } from '@/types/email';
 
 interface ScanProgressBarProps {
   job: ScanJob;
+  accurateTotal?: number;
 }
 
-export function ScanProgressBar({ job }: ScanProgressBarProps) {
+export function ScanProgressBar({ job, accurateTotal }: ScanProgressBarProps) {
+  const total = Math.max(accurateTotal ?? 0, job.total_estimate ?? 0, job.scanned_count);
+
   const percent =
-    job.total_estimate && job.total_estimate > 0
-      ? Math.min(Math.round((job.scanned_count / job.total_estimate) * 100), 99)
+    total > 0
+      ? Math.min(Math.round((job.scanned_count / total) * 100), 99)
       : job.status === 'completed'
       ? 100
       : undefined;
@@ -23,7 +26,7 @@ export function ScanProgressBar({ job }: ScanProgressBarProps) {
             ? `Scanned ${job.scanned_count.toLocaleString()} emails`
             : job.status === 'failed'
             ? 'Scan failed'
-            : `Scanning… ${job.scanned_count.toLocaleString()} emails${job.total_estimate ? ` of ~${job.total_estimate.toLocaleString()}` : ''}`}
+            : `Scanning… ${job.scanned_count.toLocaleString()} emails${total > 0 ? ` of ~${total.toLocaleString()}` : ''}`}
         </span>
         {percent !== undefined && (
           <span className="font-medium text-gray-700">{percent}%</span>
